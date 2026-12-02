@@ -1,0 +1,58 @@
+{
+  "name": "@corten/sdk",
+  "version": "0.1.0",
+  "description": "Official TypeScript/JavaScript SDK for Corten — real-time BaaS forged in Rust",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests/unit.test.ts",
+    "test:e2e": "vitest run tests/e2e.test.ts",
+    "test:all": "vitest run"
+  },
+  "keywords": [
+    "corten",
+    "baas",
+    "realtime",
+    "websocket",
+    "firebase-alternative",
+    "rust",
+    "sdk",
+    "typescript"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yannick20/corten-sdk.git"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsup": "^8.4.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.1.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}

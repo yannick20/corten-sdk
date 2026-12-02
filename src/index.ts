@@ -1,0 +1,72 @@
+import { AuthModule } from './auth.js'
+import { DataModule } from './data.js'
+import { HttpTransport } from './http.js'
+import { MessagingModule } from './messaging.js'
+import { PushModule } from './push.js'
+import { RealtimeModule } from './realtime.js'
+import { StorageModule } from './storage.js'
+import { defaultStorage } from './storage-adapter.js'
+import type { CortenConfig } from './types.js'
+
+export class CortenClient {
+  readonly auth: AuthModule
+  readonly db: DataModule
+  readonly realtime: RealtimeModule
+  readonly messaging: MessagingModule
+  readonly push: PushModule
+  readonly storage: StorageModule
+
+  private readonly http: HttpTransport
+
+  constructor(config: CortenConfig) {
+    if (!config.url) {
+      throw new Error('CortenConfig.url is required')
+    }
+
+    const storage = config.storage ?? defaultStorage()
+    const storagePrefix = config.storageKey ?? 'corten'
+    const autoRefresh = config.autoRefresh ?? true
+
+    this.http = new HttpTransport(config.url, config.fetch)
+    this.auth = new AuthModule(this.http, config.apiKey, autoRefresh, storage, storagePrefix)
+    this.http.setAuthProvider(this.auth)
+
+    this.realtime = new RealtimeModule(config.url, this.auth, config.WebSocket)
+    this.db = new DataModule(this.http, this.realtime)
+    this.messaging = new MessagingModule(this.http, this.realtime)
+    this.push = new PushModule(this.http)
+    this.storage = new StorageModule(this.http)
+  }
+
+  /** Vérifie la disponibilité du serveur (`GET /healthz`). */
+  async healthz(): Promise<string> {
+    const buf = await this.http.request<ArrayBuffer>({
+      method: 'GET',
+      path: '/healthz',
+      auth: 'none',
+      rawResponse: true,
+    })
+    return new TextDecoder().decode(buf).trim()
+  }
+
+  /** Ferme la connexion WebSocket temps réel active. */
+  disconnect(): void {
+    this.realtime.disconnect()
+  }
+}
+
+/** Point d'entrée ergonomique conforme au cahier des charges (`init({ url, apiKey })`). */
+export function init(config: CortenConfig): CortenClient {
+  return new CortenClient(config)
+}
+
+export { CortenError } from './errors.js'
+export { MemoryStorage, defaultStorage } from './storage-adapter.js'
+export { AuthModule } from './auth.js'
+export { DataModule, CollectionRef, CollectionQuery, buildDocsQueryString } from './data.js'
+export { RealtimeModule } from './realtime.js'
+export type { RealtimeStatus } from './realtime.js'
+export { MessagingModule } from './messaging.js'
+export { PushModule, cleanVapidPublicKey, vapidKeyToUint8Array } from './push.js'
+export { StorageModule } from './storage.js'
+export type * from './types.js'
