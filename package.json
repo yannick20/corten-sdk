@@ -25,6 +25,7 @@
   },
   "scripts": {
     "build": "tsup",
+    "prepare": "tsup",
     "typecheck": "tsc --noEmit",
     "test": "vitest run tests/unit.test.ts",
     "test:e2e": "vitest run tests/e2e.test.ts",
