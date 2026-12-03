@@ -222,3 +222,136 @@ describe('Realtime WebSocket multiplexing', () => {
     await expect(corten.auth.sessions()).rejects.toBeInstanceOf(CortenError)
   })
 })
+
+describe('CronModule & FunctionsModule', () => {
+  function makeClient(fakeFetch: typeof fetch) {
+    return init({ url: 'http://example.test', apiKey: 'corten_k', fetch: fakeFetch })
+  }
+
+  it('creates a cron job via console route with project query param', async () => {
+    const fakeFetch = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      jsonResponse({
+        data: {
+          id: 'job-1',
+          name: 'nightly',
+          schedule: '0 3 * * *',
+          target_type: 'http',
+          target_url: 'https://example.com/hook',
+          target_function: null,
+          http_method: 'POST',
+          has_headers: true,
+          payload: {},
+          timeout_ms: 10000,
+          max_retries: 3,
+          enabled: true,
+          next_run_at: '2026-12-04T03:00:00Z',
+          last_run_at: null,
+          last_status: null,
+          created_at: '2026-12-03T00:00:00Z',
+          updated_at: '2026-12-03T00:00:00Z',
+        },
+      }),
+    )
+
+    const corten = makeClient(fakeFetch)
+    corten.setConsoleToken('console_jwt')
+    const job = await corten.cron.create('proj-1', {
+      name: 'nightly',
+      schedule: '0 3 * * *',
+      target_type: 'http',
+      target_url: 'https://example.com/hook',
+      headers: { 'X-Secret': 'v' },
+    })
+
+    expect(job.id).toBe('job-1')
+    const [url, req] = fakeFetch.mock.calls[0]!
+    expect(url).toBe('http://example.test/console/cron?project=proj-1')
+    expect(req?.method).toBe('POST')
+    expect((req?.headers as Record<string, string>).Authorization).toBe('Bearer console_jwt')
+    expect(JSON.parse(req?.body as string).headers).toEqual({ 'X-Secret': 'v' })
+  })
+
+  it('triggers a cron job by name on the server data-plane with api_key', async () => {
+    const fakeFetch = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      jsonResponse({
+        data: {
+          id: 'run-1',
+          job_id: 'job-1',
+          status: 'success',
+          attempt: 1,
+          http_status: 200,
+          duration_ms: 42,
+          response_preview: 'pong',
+          error_message: null,
+          started_at: '2026-12-03T00:00:00Z',
+          finished_at: '2026-12-03T00:00:00Z',
+        },
+      }),
+    )
+
+    const corten = makeClient(fakeFetch)
+    const run = await corten.cron.triggerServer('nightly')
+
+    expect(run.status).toBe('success')
+    const [url, req] = fakeFetch.mock.calls[0]!
+    expect(url).toBe('http://example.test/v1/cron/nightly/trigger')
+    expect(req?.method).toBe('POST')
+    expect((req?.headers as Record<string, string>).Authorization).toBe('Bearer corten_k')
+  })
+
+  it('deploys an edge function (PUT) and invokes it with auto auth', async () => {
+    const fakeFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: {
+            id: 'fn-1',
+            name: 'hello',
+            version: 1,
+            verify_jwt: true,
+            timeout_ms: 5000,
+            secret_keys: [],
+            enabled: true,
+            created_at: '2026-12-03T00:00:00Z',
+            updated_at: '2026-12-03T00:00:00Z',
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: { status: 200, body: { echo: 'hi' }, duration_ms: 3, logs: ['invoked'] },
+        }),
+      )
+
+    const corten = makeClient(fakeFetch)
+    corten.setConsoleToken('console_jwt')
+    const fn = await corten.functions.deploy('proj-1', 'hello', {
+      code: 'function handler(req, ctx) { return { status: 200, body: req.body }; }',
+    })
+    expect(fn.version).toBe(1)
+
+    const [deployUrl, deployReq] = fakeFetch.mock.calls[0]!
+    expect(deployUrl).toBe('http://example.test/console/functions/hello?project=proj-1')
+    expect(deployReq?.method).toBe('PUT')
+
+    const res = await corten.functions.invoke('hello', { name: 'hi' })
+    expect(res.body).toEqual({ echo: 'hi' })
+    expect(res.logs).toEqual(['invoked'])
+
+    const [invokeUrl] = fakeFetch.mock.calls[1]!
+    expect(invokeUrl).toBe('http://example.test/v1/functions/hello')
+  })
+
+  it('saves edge function secrets via the console secrets route', async () => {
+    const fakeFetch = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(null, { status: 204 }))
+    const corten = makeClient(fakeFetch)
+    corten.setConsoleToken('console_jwt')
+
+    await corten.functions.setSecrets('proj-1', 'hello', { API_KEY: 's3cret' })
+
+    const [url, req] = fakeFetch.mock.calls[0]!
+    expect(url).toBe('http://example.test/console/functions/hello/secrets?project=proj-1')
+    expect(req?.method).toBe('PUT')
+    expect(JSON.parse(req?.body as string).secrets).toEqual({ API_KEY: 's3cret' })
+  })
+})

@@ -1,5 +1,7 @@
 import { AuthModule } from './auth.js'
+import { CronModule } from './cron.js'
 import { DataModule } from './data.js'
+import { FunctionsModule } from './functions.js'
 import { HttpTransport } from './http.js'
 import { MessagingModule } from './messaging.js'
 import { PushModule } from './push.js'
@@ -15,6 +17,8 @@ export class CortenClient {
   readonly messaging: MessagingModule
   readonly push: PushModule
   readonly storage: StorageModule
+  readonly cron: CronModule
+  readonly functions: FunctionsModule
 
   private readonly http: HttpTransport
 
@@ -36,7 +40,20 @@ export class CortenClient {
     this.messaging = new MessagingModule(this.http, this.realtime)
     this.push = new PushModule(this.http)
     this.storage = new StorageModule(this.http)
+    this.cron = new CronModule(this.http, () => this.consoleJwt)
+    this.functions = new FunctionsModule(this.http, () => this.consoleJwt)
   }
+
+  /**
+   * JWT Console (niveau 1 : compte développeur) — requis par les modules
+   * `cron` et `functions` (routes `/console/*`). À définir après un appel
+   * à `/console/auth/login` (ou via votre propre flux console).
+   */
+  setConsoleToken(token: string | null): void {
+    this.consoleJwt = token
+  }
+
+  private consoleJwt: string | null = null
 
   /** Vérifie la disponibilité du serveur (`GET /healthz`). */
   async healthz(): Promise<string> {
@@ -69,4 +86,18 @@ export type { RealtimeStatus } from './realtime.js'
 export { MessagingModule } from './messaging.js'
 export { PushModule, cleanVapidPublicKey, vapidKeyToUint8Array } from './push.js'
 export { StorageModule } from './storage.js'
+export { CronModule } from './cron.js'
+export type {
+  CronJob,
+  CronRun,
+  CronTargetType,
+  CreateCronJobInput,
+  UpdateCronJobInput,
+} from './cron.js'
+export { FunctionsModule } from './functions.js'
+export type {
+  EdgeFunction,
+  InvokeFunctionResult,
+  DeployFunctionInput,
+} from './functions.js'
 export type * from './types.js'
