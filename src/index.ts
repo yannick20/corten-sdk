@@ -4,6 +4,7 @@ import { WebhooksModule } from './webhooks.js'
 import { DataModule } from './data.js'
 import { FunctionsModule } from './functions.js'
 import { HttpTransport } from './http.js'
+import { InAppModule } from './inapp.js'
 import { MessagingModule } from './messaging.js'
 import { PushModule } from './push.js'
 import { RealtimeModule } from './realtime.js'
@@ -21,6 +22,8 @@ export class CortenClient {
   readonly cron: CronModule
   /** Webhooks sortants signés HMAC (console). */
   readonly webhooks: WebhooksModule
+  /** Messages in-app (console + data-plane). */
+  readonly inapp: InAppModule
   readonly functions: FunctionsModule
 
   private readonly http: HttpTransport
@@ -45,6 +48,7 @@ export class CortenClient {
     this.storage = new StorageModule(this.http)
     this.cron = new CronModule(this.http, () => this.consoleJwt)
     this.webhooks = new WebhooksModule(this.http, () => this.consoleJwt)
+    this.inapp = new InAppModule(this.http, () => this.consoleJwt)
     this.functions = new FunctionsModule(this.http, () => this.consoleJwt)
   }
 
@@ -92,6 +96,8 @@ export { PushModule, cleanVapidPublicKey, vapidKeyToUint8Array } from './push.js
 export { StorageModule } from './storage.js'
 export { CronModule } from './cron.js'
 export { WebhooksModule } from './webhooks.js'
+export { InAppModule } from './inapp.js'
+export type { InAppMessage, InAppCampaign, CreateInAppCampaignInput } from './inapp.js'
 export type {
   WebhookEndpoint,
   WebhookDelivery,
