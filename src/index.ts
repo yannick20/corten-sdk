@@ -1,5 +1,6 @@
 import { AuthModule } from './auth.js'
 import { CronModule } from './cron.js'
+import { WebhooksModule } from './webhooks.js'
 import { DataModule } from './data.js'
 import { FunctionsModule } from './functions.js'
 import { HttpTransport } from './http.js'
@@ -18,6 +19,8 @@ export class CortenClient {
   readonly push: PushModule
   readonly storage: StorageModule
   readonly cron: CronModule
+  /** Webhooks sortants signés HMAC (console). */
+  readonly webhooks: WebhooksModule
   readonly functions: FunctionsModule
 
   private readonly http: HttpTransport
@@ -41,6 +44,7 @@ export class CortenClient {
     this.push = new PushModule(this.http)
     this.storage = new StorageModule(this.http)
     this.cron = new CronModule(this.http, () => this.consoleJwt)
+    this.webhooks = new WebhooksModule(this.http, () => this.consoleJwt)
     this.functions = new FunctionsModule(this.http, () => this.consoleJwt)
   }
 
@@ -87,6 +91,13 @@ export { MessagingModule } from './messaging.js'
 export { PushModule, cleanVapidPublicKey, vapidKeyToUint8Array } from './push.js'
 export { StorageModule } from './storage.js'
 export { CronModule } from './cron.js'
+export { WebhooksModule } from './webhooks.js'
+export type {
+  WebhookEndpoint,
+  WebhookDelivery,
+  WebhookSecret,
+  CreateWebhookInput,
+} from './webhooks.js'
 export type {
   CronJob,
   CronRun,
